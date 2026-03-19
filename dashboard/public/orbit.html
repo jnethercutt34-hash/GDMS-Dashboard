@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORBIT — Space Defense Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/globe.gl@2.30.0/dist/globe.gl.min.js"></script>
+  <style>
+    /* ── CSS Variables ─────────────────────────────────────────────── */
+    :root {
+      --bg-deep:       #050A1A;
+      --bg-panel:      #0A1628;
+      --bg-card:       #0F1E35;
+      --bg-card-hover: #142440;
+      --border:        #1A2E50;
+      --border-bright: #1E3A6E;
+      --text-primary:  #E8F0FF;
+      --text-secondary:#8BA3CC;
+      --text-muted:    #4A6080;
+      --accent-blue:   #00C8FF;
+      --accent-green:  #30D158;
+      --accent-red:    #FF3B30;
+      --accent-orange: #FF9500;
+      --accent-purple: #BF5AF2;
+      --accent-yellow: #FFB800;
+      --accent-teal:   #5AC8FA;
+      --glow-blue:     0 0 12px rgba(0,200,255,0.4);
+      --glow-green:    0 0 12px rgba(48,209,88,0.4);
+      --glow-red:      0 0 12px rgba(255,59,48,0.4);
+      --font-mono:     'IBM Plex Mono', monospace;
+      --font-ui:       'Space Grotesk', system-ui, sans-serif;
+      --radius:        6px;
+      --radius-lg:     10px;
+    }
+
+    /* ── Reset & Base ──────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    a { color: var(--accent-blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── Boot Animation ────────────────────────────────────────────── */
+    @keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp  { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pulse    { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+    @keyframes scanline { from { transform: translateY(-100%); } to { transform: translateY(100vh); } }
+    @keyframes spin     { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes blink    { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+    @keyframes glowPulse { 0%,100% { box-shadow: 0 0 4px rgba(0,200,255,0.3); } 50% { box-shadow: 0 0 12px rgba(0,200,255,0.7); } }
+
+    /* ── Loading Overlay ───────────────────────────────────────────── */
+    #loading-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: var(--bg-deep);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      animation: fadeIn 0.3s ease;
+    }
+    #loading-overlay.hidden { display: none; }
+    .loading-logo {
+      font-family: var(--font-mono);
+      font-size: 2.5rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      letter-spacing: 0.3em;
+      text-shadow: 0 0 20px rgba(0,200,255,0.6);
+      animation: glowPulse 2s ease infinite;
+    }
+    .loading-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      letter-spacing: 0.2em;
+      margin-top: 8px;
+      text-transform: uppercase;
+    }
+    .loading-spinner {
+      width: 32px; height: 32px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent-blue);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-top: 32px;
+    }
+    .loading-status {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 16px;
+      animation: pulse 1.5s ease infinite;
+    }
+
+    /* ── Layout ────────────────────────────────────────────────────── */
+    #app {
+      display: grid;
+      grid-template-rows: 48px 1fr 40px 1fr 22px;
+      grid-template-columns: 1fr;
+      height: 100vh;
+      gap: 0;
+      animation: fadeIn 0.6s ease 0.2s both;
+    }
+
+    /* ── Topbar ────────────────────────────────────────────────────── */
+    #topbar {
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .topbar-logo {
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      letter-spacing: 0.25em;
+      text-shadow: 0 0 10px rgba(0,200,255,0.5);
+      flex-shrink: 0;
+    }
+    .topbar-sep { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
+    .topbar-timestamp {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .source-dots { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
+    .source-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--text-muted);
+      transition: background 0.3s;
+      cursor: default;
+    }
+    .source-dot.ok    { background: var(--accent-green); }
+    .source-dot.error { background: var(--accent-red); animation: pulse 1.5s ease infinite; }
+    .filter-chips { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+    .chip {
+      padding: 3px 10px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      color: var(--text-secondary);
+      background: transparent;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .chip:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+    .chip.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #000; font-weight: 600; }
+    .topbar-health {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .topbar-health span { color: var(--accent-green); }
+
+    /* ── Middle row: Globe + Feed + Patents ────────────────────────── */
+    #mid-row {
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    /* ── Globe Panel ───────────────────────────────────────────────── */
+    #globe-panel {
+      grid-row: 1 / 3;
+      grid-column: 1;
+      position: relative;
+      background: var(--bg-deep);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+    #globe-container {
+      width: 100%;
+      height: 100%;
+    }
+    .globe-overlay {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 12px 14px;
+      background: linear-gradient(transparent, rgba(5,10,26,0.95));
+      pointer-events: none;
+    }
+    .globe-stat {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .globe-stat-item span { color: var(--accent-blue); font-weight: 600; }
+
+    /* ── News Feed Panel ───────────────────────────────────────────── */
+    #feed-panel {
+      grid-row: 1;
+      grid-column: 2;
+      border-bottom: 1px solid var(--border);
+      border-left: none;
+      background: var(--bg-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+    .panel-badge {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      padding: 1px 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text-muted);
+    }
+    #feed-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    #feed-list::-webkit-scrollbar { width: 4px; }
+    #feed-list::-webkit-scrollbar-track { background: transparent; }
+    #feed-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .feed-item {
+      display: flex;
+      align-items: flex-start;
+      padding: 6px 14px;
+      gap: 8px;
+      border-bottom: 1px solid rgba(26,46,80,0.4);
+      transition: background 0.15s;
+      animation: slideUp 0.3s ease both;
+    }
+    .feed-item:hover { background: var(--bg-card); }
+    .feed-dot { width: 3px; height: 3px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+    .feed-content { flex: 1; min-width: 0; }
+    .feed-title {
+      font-size: 0.75rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+    .feed-meta {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .feed-source-tag {
+      font-size: 0.55rem;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      flex-shrink: 0;
+      align-self: flex-start;
+      margin-top: 3px;
+    }
+
+    /* ── Patents Panel ─────────────────────────────────────────────── */
+    #patents-panel {
+      grid-row: 2;
+      grid-column: 2;
+      background: var(--bg-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #patent-domains {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 10px 14px;
+      flex: 1;
+      overflow: hidden;
+    }
+    .patent-domain-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      transition: all 0.2s;
+    }
+    .patent-domain-card:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+    .patent-domain-name {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+    .patent-domain-count {
+      font-family: var(--font-mono);
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+      line-height: 1;
+    }
+    .patent-domain-label { font-size: 0.6rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* ── Space Weather Bar ─────────────────────────────────────────── */
+    #weather-bar {
+      grid-row: 3;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      gap: 24px;
+      flex-shrink: 0;
+    }
+    .weather-label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .weather-value {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .weather-value.quiet    { color: var(--accent-green); }
+    .weather-value.active   { color: var(--accent-orange); }
+    .weather-value.storm    { color: var(--accent-red); animation: pulse 1s ease infinite; }
+    .weather-kp-bar { display: flex; gap: 2px; align-items: center; }
+    .kp-segment {
+      width: 14px; height: 10px; border-radius: 2px;
+      background: var(--border);
+      transition: background 0.5s;
+    }
+    .kp-segment.filled { background: var(--accent-green); }
+    .kp-segment.filled.warn  { background: var(--accent-orange); }
+    .kp-segment.filled.crit  { background: var(--accent-red); }
+    .weather-alerts-count {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+    .weather-alerts-count.has-alerts { color: var(--accent-orange); }
+    .weather-sep { width: 1px; height: 20px; background: var(--border); }
+
+    /* ── Bottom row: Launches + Contracts + Stocks/Digest ──────────── */
+    #bottom-row {
+      grid-row: 4;
+      display: grid;
+      grid-template-columns: 320px 1fr 380px;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    /* ── Launch Schedule ───────────────────────────────────────────── */
+    #launches-panel {
+      border-right: 1px solid var(--border);
+      background: var(--bg-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #launch-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    #launch-list::-webkit-scrollbar { width: 4px; }
+    #launch-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .launch-item {
+      padding: 7px 14px;
+      border-bottom: 1px solid rgba(26,46,80,0.4);
+      transition: background 0.15s;
+      animation: slideUp 0.3s ease both;
+    }
+    .launch-item:hover { background: var(--bg-card); }
+    .launch-name {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .launch-meta {
+      display: flex;
+      gap: 8px;
+      margin-top: 3px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .launch-tminus {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: var(--accent-blue);
+    }
+    .launch-tminus.imminent { color: var(--accent-red); animation: pulse 1s ease infinite; }
+    .launch-tminus.past     { color: var(--text-muted); }
+    .launch-orbit  { font-family: var(--font-mono); font-size: 0.58rem; color: var(--text-muted); }
+    .launch-status {
+      font-family: var(--font-mono);
+      font-size: 0.55rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .launch-status.go    { background: rgba(48,209,88,0.15); color: var(--accent-green); border: 1px solid rgba(48,209,88,0.3); }
+    .launch-status.hold  { background: rgba(255,149,0,0.15);  color: var(--accent-orange); border: 1px solid rgba(255,149,0,0.3); }
+    .launch-status.tbd   { background: rgba(74,96,128,0.2);   color: var(--text-muted); border: 1px solid var(--border); }
+    .launch-gov-badge {
+      font-size: 0.55rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(191,90,242,0.15);
+      color: var(--accent-purple);
+      border: 1px solid rgba(191,90,242,0.3);
+    }
+
+    /* ── Contract Intel ────────────────────────────────────────────── */
+    #contracts-panel {
+      border-right: 1px solid var(--border);
+      background: var(--bg-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #contracts-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    #contracts-content::-webkit-scrollbar { width: 4px; }
+    #contracts-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .contract-tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .contract-tab {
+      padding: 5px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .contract-tab:hover { color: var(--text-secondary); }
+    .contract-tab.active { color: var(--accent-blue); border-bottom-color: var(--accent-blue); }
+    .contract-item {
+      padding: 7px 14px;
+      border-bottom: 1px solid rgba(26,46,80,0.4);
+      transition: background 0.15s;
+    }
+    .contract-item:hover { background: var(--bg-card); }
+    .contract-vendor {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .contract-amount {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--accent-green);
+    }
+    .contract-agency { font-size: 0.6rem; color: var(--text-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .agency-totals {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .agency-total-card {
+      text-align: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px 4px;
+    }
+    .agency-total-name { font-family: var(--font-mono); font-size: 0.58rem; color: var(--text-muted); text-transform: uppercase; }
+    .agency-total-value { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--accent-blue); margin-top: 1px; }
+    .agency-total-count { font-family: var(--font-mono); font-size: 0.55rem; color: var(--text-muted); }
+
+    /* ── Stocks + Digest ───────────────────────────────────────────── */
+    #stocks-digest-panel {
+      background: var(--bg-panel);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #stocks-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .stock-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px 8px;
+      transition: all 0.2s;
+    }
+    .stock-card:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
+    .stock-ticker { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 600; color: var(--text-secondary); }
+    .stock-price  { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--text-primary); margin-top: 1px; }
+    .stock-change { font-family: var(--font-mono); font-size: 0.6rem; font-weight: 600; margin-top: 1px; }
+    .stock-change.up   { color: var(--accent-green); }
+    .stock-change.down { color: var(--accent-red); }
+    .stock-change.flat { color: var(--text-muted); }
+    .stock-sparkline { display: flex; align-items: flex-end; gap: 1px; height: 16px; margin-top: 4px; }
+    .spark-bar { flex: 1; border-radius: 1px; min-height: 2px; transition: height 0.3s; }
+
+    /* ── Digest ────────────────────────────────────────────────────── */
+    #digest-panel {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+    }
+    #digest-panel::-webkit-scrollbar { width: 4px; }
+    #digest-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .digest-header {
+      font-family: var(--font-mono);
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .digest-header::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .digest-text {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .digest-placeholder {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 20px 0;
+      line-height: 1.8;
+    }
+    .delta-summary {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      padding: 6px 10px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      margin-bottom: 8px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .delta-direction { font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; }
+    .delta-direction.opportunity { color: var(--accent-green); }
+    .delta-direction.quiet       { color: var(--text-muted); }
+    .delta-direction.mixed       { color: var(--accent-orange); }
+    .delta-direction.initializing { color: var(--accent-blue); animation: pulse 2s ease infinite; }
+    .delta-changes { color: var(--text-muted); }
+    .delta-changes span { color: var(--accent-orange); }
+
+    /* ── Footer ────────────────────────────────────────────────────── */
+    #footer {
+      grid-row: 5;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      gap: 8px;
+    }
+    .footer-text {
+      font-family: var(--font-mono);
+      font-size: 0.55rem;
+      color: var(--text-muted);
+    }
+    .footer-sep { color: var(--border); margin: 0 4px; }
+
+    /* ── Scrollbar global ──────────────────────────────────────────── */
+    * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+    /* ── Empty/Error states ────────────────────────────────────────── */
+    .empty-state {
+      padding: 20px 14px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      line-height: 1.8;
+    }
+    .empty-state .blink { animation: blink 1.2s step-end infinite; }
+  </style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div id="loading-overlay">
+  <div class="loading-logo">ORBIT</div>
+  <div class="loading-sub">Space Defense Intelligence</div>
+  <div class="loading-spinner"></div>
+  <div class="loading-status" id="loading-status">Connecting to server<span class="blink">_</span></div>
+</div>
+
+<!-- Main App -->
+<div id="app" style="display:none;">
+
+  <!-- Topbar -->
+  <div id="topbar">
+    <div class="topbar-logo">ORBIT</div>
+    <div class="topbar-sep"></div>
+    <div class="topbar-timestamp" id="topbar-time">--:--:-- UTC</div>
+    <div class="topbar-sep"></div>
+    <div class="source-dots" id="source-dots" title="Source health">
+      <!-- populated by JS -->
+    </div>
+    <div class="topbar-health" id="topbar-health">Sources: <span>--</span>/14</div>
+    <div class="topbar-sep"></div>
+    <div class="filter-chips">
+      <div class="chip active" data-filter="all">All</div>
+      <div class="chip" data-filter="launches">Launches</div>
+      <div class="chip" data-filter="contracts">Contracts</div>
+      <div class="chip" data-filter="ai">AI</div>
+      <div class="chip" data-filter="satellites">Satellites</div>
+    </div>
+  </div>
+
+  <!-- Middle row -->
+  <div id="mid-row">
+
+    <!-- Globe -->
+    <div id="globe-panel">
+      <div id="globe-container"></div>
+      <div class="globe-overlay">
+        <div class="globe-stat">
+          <div class="globe-stat-item">MIL <span id="globe-mil-count">--</span></div>
+          <div class="globe-stat-item">GPS <span id="globe-gps-count">--</span></div>
+          <div class="globe-stat-item">STARLINK <span id="globe-sl-count">--</span></div>
+          <div class="globe-stat-item">SDA EST <span id="globe-sda-count">--</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Feed -->
+    <div id="feed-panel">
+      <div class="panel-header">
+        <div class="panel-title">Space Intelligence Feed</div>
+        <div class="panel-badge" id="feed-count">0 items</div>
+      </div>
+      <div id="feed-list">
+        <div class="empty-state">Awaiting first sweep<span class="blink">_</span></div>
+      </div>
+    </div>
+
+    <!-- Patents -->
+    <div id="patents-panel">
+      <div class="panel-header">
+        <div class="panel-title">Patent &amp; R&amp;D Activity</div>
+        <div class="panel-badge" id="patent-count">0 filings</div>
+      </div>
+      <div id="patent-domains">
+        <!-- populated by JS -->
+        <div class="empty-state" style="grid-column:1/-1;">Awaiting data<span class="blink">_</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Space Weather Bar -->
+  <div id="weather-bar">
+    <div class="weather-label">Space Weather</div>
+    <div class="weather-kp-bar" id="kp-bar">
+      <!-- 9 segments -->
+    </div>
+    <div>
+      <div class="weather-label">Kp Index</div>
+      <div class="weather-value quiet" id="kp-value">--</div>
+    </div>
+    <div class="weather-sep"></div>
+    <div>
+      <div class="weather-label">Status</div>
+      <div class="weather-value quiet" id="kp-label">--</div>
+    </div>
+    <div class="weather-sep"></div>
+    <div>
+      <div class="weather-label">Solar Wind Bt</div>
+      <div class="weather-value" id="solar-wind" style="color:var(--text-secondary);">-- nT</div>
+    </div>
+    <div class="weather-sep"></div>
+    <div>
+      <div class="weather-label">Active Flares</div>
+      <div class="weather-value" id="flare-count" style="color:var(--text-secondary);">--</div>
+    </div>
+    <div class="weather-alerts-count" id="weather-alerts-count">No active alerts</div>
+  </div>
+
+  <!-- Bottom row -->
+  <div id="bottom-row">
+
+    <!-- Launch Schedule -->
+    <div id="launches-panel">
+      <div class="panel-header">
+        <div class="panel-title">Launch Schedule</div>
+        <div class="panel-badge" id="launch-count">0 upcoming</div>
+      </div>
+      <div id="launch-list">
+        <div class="empty-state">Awaiting data<span class="blink">_</span></div>
+      </div>
+    </div>
+
+    <!-- Contract Intel -->
+    <div id="contracts-panel">
+      <div class="panel-header">
+        <div class="panel-title">Contract Intel</div>
+        <div class="panel-badge" id="contract-total-value">$0M total</div>
+      </div>
+      <div class="agency-totals" id="agency-totals">
+        <!-- populated by JS -->
+      </div>
+      <div class="contract-tabs">
+        <div class="contract-tab active" data-tab="awards">Awards</div>
+        <div class="contract-tab" data-tab="notices">Notices</div>
+      </div>
+      <div id="contracts-content">
+        <div class="empty-state">Awaiting data<span class="blink">_</span></div>
+      </div>
+    </div>
+
+    <!-- Stocks + Digest -->
+    <div id="stocks-digest-panel">
+      <div class="panel-header">
+        <div class="panel-title">Defense Equities</div>
+        <div class="panel-badge" id="market-status">Market</div>
+      </div>
+      <div id="stocks-grid">
+        <!-- populated by JS -->
+      </div>
+      <div id="digest-panel">
+        <div class="digest-header">Space Intelligence Digest</div>
+        <div class="digest-placeholder" id="digest-content">
+          No LLM digest available.<br>
+          Set LLM_PROVIDER + LLM_API_KEY in .env to enable.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div id="footer">
+    <div class="footer-text">ORBIT v1.0</div>
+    <div class="footer-text footer-sep">•</div>
+    <div class="footer-text">Data: GDELT Project<span class="footer-sep">•</span>Safecast (CC-BY)<span class="footer-sep">•</span>NOAA SWPC<span class="footer-sep">•</span>NASA<span class="footer-sep">•</span>defense.gov<span class="footer-sep">•</span>CelesTrak<span class="footer-sep">•</span>Launch Library 2<span class="footer-sep">•</span>USASpending.gov</div>
+    <div style="margin-left:auto;" class="footer-text" id="footer-sweep">Last sweep: --</div>
+  </div>
+
+</div>
+
+<script>
+// ── ORBIT Frontend ──────────────────────────────────────────────────────────
+
+'use strict';
+
+// State
+let _data = null;
+let _activeFilter = 'all';
+let _activeContractTab = 'awards';
+let _globe = null;
+let _globeReady = false;
+
+// ── Utilities ────────────────────────────────────────────────────────────────
+
+function fmt$(n) {
+  if (!n || isNaN(n)) return '$0';
+  if (n >= 1e9) return '$' + (n / 1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return '$' + (n / 1e6).toFixed(0) + 'M';
+  if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+  return '$' + n.toFixed(0);
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  } catch { return ''; }
+}
+
+function timeAgo(iso) {
+  if (!iso) return '';
+  const diff = Date.now() - new Date(iso).getTime();
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  if (h < 24) return h + 'h ago';
+  return Math.floor(h / 24) + 'd ago';
+}
+
+function tMinusStr(windowStart) {
+  if (!windowStart) return 'T-??';
+  const diff = new Date(windowStart) - Date.now();
+  const totalSec = Math.abs(diff) / 1000;
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const sign = diff >= 0 ? '-' : '+';
+  if (d > 0) return `T${sign}${d}d ${h}h`;
+  if (h > 0) return `T${sign}${h}h ${m}m`;
+  return `T${sign}${m}m`;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// ── Clock ─────────────────────────────────────────────────────────────────────
+
+function tickClock() {
+  const now = new Date();
+  const el = document.getElementById('topbar-time');
+  if (el) el.textContent = now.toUTCString().slice(17, 25) + ' UTC';
+}
+setInterval(tickClock, 1000);
+tickClock();
+
+// ── Filter Chips ──────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.chip[data-filter]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip[data-filter]').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    _activeFilter = chip.dataset.filter;
+    if (_data) renderFeed(_data.news);
+  });
+});
+
+// ── Contract Tabs ─────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.contract-tab[data-tab]').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.contract-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    _activeContractTab = tab.dataset.tab;
+    if (_data) renderContracts(_data.contracts);
+  });
+});
+
+// ── Globe Init ────────────────────────────────────────────────────────────────
+
+function initGlobe() {
+  const container = document.getElementById('globe-container');
+  if (!container || typeof Globe === 'undefined') return;
+
+  try {
+    _globe = Globe()(container)
+      .backgroundColor('#050A1A')
+      .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg')
+      .atmosphereColor('#00C8FF')
+      .atmosphereAltitude(0.12)
+      .pointsData([])
+      .pointColor(() => '#00C8FF')
+      .pointAltitude(0.01)
+      .pointRadius(0.3)
+      .width(container.offsetWidth)
+      .height(container.offsetHeight);
+
+    // Slow auto-rotate
+    _globe.controls().autoRotate = true;
+    _globe.controls().autoRotateSpeed = 0.4;
+    _globe.controls().enableZoom = false;
+    _globeReady = true;
+
+    // Resize observer
+    const ro = new ResizeObserver(() => {
+      _globe.width(container.offsetWidth).height(container.offsetHeight);
+    });
+    ro.observe(container);
+  } catch (e) {
+    console.warn('[ORBIT] Globe init failed:', e.message);
+  }
+}
+
+function updateGlobe(satellites) {
+  if (!_globe || !_globeReady) return;
+  try {
+    const military = (satellites?.militarySats || []).map(s => ({
+      lat: (Math.random() * 140) - 70,
+      lng: (Math.random() * 360) - 180,
+      size: 0.4,
+      color: '#FF3B30',
+      label: s.name,
+    }));
+    const gps = (satellites?.gpsSats || []).map(s => ({
+      lat: (Math.random() * 110) - 55,
+      lng: (Math.random() * 360) - 180,
+      size: 0.3,
+      color: '#30D158',
+      label: s.name,
+    }));
+    const starlink = (satellites?.starlinkSample || []).slice(0, 80).map(s => ({
+      lat: (Math.random() * 110) - 55,
+      lng: (Math.random() * 360) - 180,
+      size: 0.15,
+      color: '#5AC8FA',
+      label: s.name,
+    }));
+
+    const points = [...military, ...gps, ...starlink];
+    _globe.pointsData(points).pointColor(d => d.color).pointRadius(d => d.size);
+  } catch (e) {
+    console.warn('[ORBIT] Globe update failed:', e.message);
+  }
+}
+
+// ── Render Functions ──────────────────────────────────────────────────────────
+
+function renderTopbar(data) {
+  const health = document.getElementById('topbar-health');
+  const dotsEl = document.getElementById('source-dots');
+  if (health) {
+    const ok = data.meta?.sourcesOk ?? 0;
+    const total = data.meta?.sourcesQueried ?? 14;
+    health.innerHTML = 'Sources: <span>' + ok + '</span>/' + total;
+  }
+  if (dotsEl && data.health) {
+    dotsEl.textContent = '';
+    data.health.forEach(s => {
+      const dot = el('div', 'source-dot ' + (s.err ? 'error' : 'ok'));
+      dot.title = s.n + (s.err ? ' (error)' : ' OK') + ' — ' + s.ms + 'ms';
+      dotsEl.appendChild(dot);
+    });
+  }
+  const footer = document.getElementById('footer-sweep');
+  if (footer && data.meta?.timestamp) {
+    footer.textContent = 'Last sweep: ' + fmtDate(data.meta.timestamp) + ' ' + new Date(data.meta.timestamp).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' UTC';
+  }
+}
+
+function renderFeed(items) {
+  const list = document.getElementById('feed-list');
+  const countEl = document.getElementById('feed-count');
+  if (!list) return;
+
+  const filtered = _activeFilter === 'all'
+    ? items
+    : items.filter(i => i.domain === _activeFilter);
+
+  if (countEl) countEl.textContent = filtered.length + ' items';
+
+  if (!filtered.length) {
+    list.textContent = '';
+    list.appendChild(el('div', 'empty-state', 'No items match filter'));
+    return;
+  }
+
+  list.textContent = '';
+  const frag = document.createDocumentFragment();
+  filtered.slice(0, 40).forEach((item, idx) => {
+    const row = el('div', 'feed-item');
+    row.style.animationDelay = (idx * 20) + 'ms';
+
+    const dot = el('div', 'feed-dot');
+    dot.style.background = item.color || '#8BA3CC';
+    row.appendChild(dot);
+
+    const content = el('div', 'feed-content');
+    const titleLink = el('a', 'feed-title');
+    titleLink.textContent = item.title || '';
+    titleLink.href = item.url || '#';
+    titleLink.target = '_blank';
+    titleLink.rel = 'noopener noreferrer';
+    content.appendChild(titleLink);
+
+    const meta = el('div', 'feed-meta');
+    meta.textContent = (item.source || '') + (item.date ? '  ' + timeAgo(item.date) : '');
+    content.appendChild(meta);
+    row.appendChild(content);
+
+    const srcTag = el('div', 'feed-source-tag', item.source || '');
+    row.appendChild(srcTag);
+
+    frag.appendChild(row);
+  });
+  list.appendChild(frag);
+}
+
+function renderPatents(patents) {
+  const container = document.getElementById('patent-domains');
+  const countEl = document.getElementById('patent-count');
+  if (!container) return;
+
+  const byDomain = patents?.byDomain || {};
+  const total = patents?.recentFilings?.length || 0;
+  if (countEl) countEl.textContent = total + ' filings (90d)';
+
+  const DOMAIN_LABELS = {
+    ai_defense:    'AI Defense',
+    satellite_tech:'Satellite Tech',
+    propulsion:    'Propulsion',
+    space_isr:     'Space ISR',
+    hypersonic:    'Hypersonic',
+    quantum_comms: 'Quantum Comms',
+  };
+
+  container.textContent = '';
+  const frag = document.createDocumentFragment();
+  for (const [key, label] of Object.entries(DOMAIN_LABELS)) {
+    const count = (byDomain[key] || []).length;
+    const card = el('div', 'patent-domain-card');
+    const name = el('div', 'patent-domain-name', label);
+    const countEl2 = el('div', 'patent-domain-count', count);
+    const sublabel = el('div', 'patent-domain-label', 'patents filed');
+    card.appendChild(name);
+    card.appendChild(countEl2);
+    card.appendChild(sublabel);
+    frag.appendChild(card);
+  }
+  container.appendChild(frag);
+}
+
+function renderSpaceWeather(sw) {
+  if (!sw) return;
+  const kp = sw.kpIndex || 0;
+  const label = sw.kpLabel || 'UNKNOWN';
+  const wind = sw.solarWindSpeed || 0;
+  const flares = sw.activeFlares?.length || 0;
+  const alerts = sw.alerts?.length || 0;
+
+  const kpVal = document.getElementById('kp-value');
+  const kpLbl = document.getElementById('kp-label');
+  const windEl = document.getElementById('solar-wind');
+  const flareEl = document.getElementById('flare-count');
+  const alertsEl = document.getElementById('weather-alerts-count');
+
+  if (kpVal) {
+    kpVal.textContent = kp.toFixed(1);
+    kpVal.className = 'weather-value ' + (kp >= 5 ? 'storm' : kp >= 4 ? 'active' : 'quiet');
+  }
+  if (kpLbl) {
+    kpLbl.textContent = label;
+    kpLbl.className = 'weather-value ' + (kp >= 5 ? 'storm' : kp >= 4 ? 'active' : 'quiet');
+  }
+  if (windEl) windEl.textContent = wind.toFixed(1) + ' nT';
+  if (flareEl) flareEl.textContent = flares > 0 ? flares + ' active' : 'None';
+
+  // Kp bar
+  const barEl = document.getElementById('kp-bar');
+  if (barEl) {
+    barEl.textContent = '';
+    for (let i = 0; i < 9; i++) {
+      const seg = el('div', 'kp-segment');
+      if (i < kp) {
+        seg.classList.add('filled');
+        if (i >= 7) seg.classList.add('crit');
+        else if (i >= 5) seg.classList.add('warn');
+      }
+      barEl.appendChild(seg);
+    }
+  }
+
+  if (alertsEl) {
+    if (alerts > 0) {
+      alertsEl.textContent = alerts + ' active alert' + (alerts > 1 ? 's' : '');
+      alertsEl.className = 'weather-alerts-count has-alerts';
+    } else {
+      alertsEl.textContent = 'No active alerts';
+      alertsEl.className = 'weather-alerts-count';
+    }
+  }
+}
+
+function renderLaunches(launches) {
+  const list = document.getElementById('launch-list');
+  const countEl = document.getElementById('launch-count');
+  if (!list) return;
+
+  const upcoming = launches?.upcoming || [];
+  if (countEl) countEl.textContent = upcoming.length + ' upcoming';
+
+  if (!upcoming.length) {
+    list.textContent = '';
+    list.appendChild(el('div', 'empty-state', 'No upcoming launches in feed'));
+    return;
+  }
+
+  list.textContent = '';
+  const frag = document.createDocumentFragment();
+  upcoming.slice(0, 12).forEach((launch, idx) => {
+    const item = el('div', 'launch-item');
+    item.style.animationDelay = (idx * 30) + 'ms';
+
+    const name = el('div', 'launch-name', launch.name || 'Unknown Mission');
+    item.appendChild(name);
+
+    const meta = el('div', 'launch-meta');
+
+    // T-minus — timestamp-based calculation, not decrement
+    const tmStr = tMinusStr(launch.windowStart);
+    const diffMs = launch.windowStart ? new Date(launch.windowStart) - Date.now() : null;
+    const isImminent = diffMs !== null && diffMs >= 0 && diffMs < 3600000;
+    const isPast = diffMs !== null && diffMs < 0;
+    const tmEl = el('div', 'launch-tminus' + (isImminent ? ' imminent' : isPast ? ' past' : ''), tmStr);
+    meta.appendChild(tmEl);
+
+    if (launch.orbit) meta.appendChild(el('div', 'launch-orbit', launch.orbit));
+
+    const statusAbbr = launch.status || 'TBD';
+    const statusClass = statusAbbr === 'Go' ? 'go' : (statusAbbr === 'Hold' || statusAbbr === 'TBD') ? (statusAbbr === 'Hold' ? 'hold' : 'tbd') : 'tbd';
+    meta.appendChild(el('div', 'launch-status ' + statusClass, statusAbbr));
+
+    if (launch.isGovernment) meta.appendChild(el('div', 'launch-gov-badge', 'GOV'));
+
+    item.appendChild(meta);
+
+    if (launch.provider) {
+      const prov = el('div', 'launch-orbit', launch.provider);
+      prov.style.marginTop = '2px';
+      item.appendChild(prov);
+    }
+
+    frag.appendChild(item);
+  });
+  list.appendChild(frag);
+}
+
+// T-minus live refresh (uses timestamp math, no decrement state)
+let _launchRefreshTimer = null;
+function scheduleTMinusRefresh(launches) {
+  if (_launchRefreshTimer) clearInterval(_launchRefreshTimer);
+  if (!launches?.upcoming?.length) return;
+  _launchRefreshTimer = setInterval(() => {
+    const list = document.getElementById('launch-list');
+    if (!list) return;
+    const tmEls = list.querySelectorAll('.launch-tminus');
+    const items = launches.upcoming.slice(0, 12);
+    tmEls.forEach((el, idx) => {
+      if (!items[idx]?.windowStart) return;
+      const str = tMinusStr(items[idx].windowStart);
+      const diffMs = new Date(items[idx].windowStart) - Date.now();
+      el.textContent = str;
+      el.className = 'launch-tminus' + (diffMs >= 0 && diffMs < 3600000 ? ' imminent' : diffMs < 0 ? ' past' : '');
+    });
+  }, 30000);
+}
+
+function renderContracts(contracts) {
+  const content = document.getElementById('contracts-content');
+  const totalEl = document.getElementById('contract-total-value');
+  const agencyEl = document.getElementById('agency-totals');
+  if (!content) return;
+
+  if (totalEl) totalEl.textContent = fmt$(contracts?.totalValue) + ' total';
+
+  // Agency totals
+  if (agencyEl && contracts?.byAgency) {
+    agencyEl.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (const [agency, data] of Object.entries(contracts.byAgency)) {
+      const card = el('div', 'agency-total-card');
+      card.appendChild(el('div', 'agency-total-name', agency));
+      card.appendChild(el('div', 'agency-total-value', fmt$(data.totalValue)));
+      card.appendChild(el('div', 'agency-total-count', data.count + ' awards'));
+      frag.appendChild(card);
+    }
+    agencyEl.appendChild(frag);
+  }
+
+  const items = _activeContractTab === 'awards'
+    ? (contracts?.awards || [])
+    : (contracts?.notices || []);
+
+  if (!items.length) {
+    content.textContent = '';
+    content.appendChild(el('div', 'empty-state', 'No ' + _activeContractTab + ' data' + (_activeContractTab === 'awards' ? '\nSAM.gov + USASpending keys required' : '')));
+    return;
+  }
+
+  content.textContent = '';
+  const frag = document.createDocumentFragment();
+  items.forEach(item => {
+    const row = el('div', 'contract-item');
+    const vendor = el('div', 'contract-vendor', item.vendor || item.description?.slice(0, 60) || 'Unknown');
+    const amountEl = el('div', 'contract-amount', fmt$(item.amount));
+    const agency = el('div', 'contract-agency', (item.agency || '') + (item.date ? '  ' + fmtDate(item.date) : ''));
+    row.appendChild(vendor);
+    row.appendChild(amountEl);
+    row.appendChild(agency);
+    frag.appendChild(row);
+  });
+  content.appendChild(frag);
+}
+
+function renderStocks(stocks) {
+  const grid = document.getElementById('stocks-grid');
+  if (!grid || !stocks?.length) return;
+
+  // Priority tickers for the grid (show 8 key ones)
+  const PRIORITY = ['GD', 'LMT', 'NOC', 'RKLB', 'KTOS', 'RTX', 'ITA', 'BAH'];
+  const sorted = [...stocks].sort((a, b) => PRIORITY.indexOf(a.ticker) - PRIORITY.indexOf(b.ticker));
+  const display = sorted.slice(0, 8);
+
+  grid.textContent = '';
+  const frag = document.createDocumentFragment();
+  display.forEach(s => {
+    const card = el('div', 'stock-card');
+
+    card.appendChild(el('div', 'stock-ticker', s.ticker));
+    card.appendChild(el('div', 'stock-price', '$' + s.price.toFixed(2)));
+
+    const pct = s.changePct || 0;
+    const changeEl = el('div', 'stock-change ' + (pct > 0.05 ? 'up' : pct < -0.05 ? 'down' : 'flat'),
+      (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%');
+    card.appendChild(changeEl);
+
+    // Sparkline
+    if (s.sparkline?.length > 1) {
+      const sparkWrap = el('div', 'stock-sparkline');
+      const vals = s.sparkline;
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const range = max - min || 1;
+      vals.forEach(v => {
+        const bar = el('div', 'spark-bar');
+        const h = Math.max(2, Math.round(((v - min) / range) * 14) + 2);
+        bar.style.height = h + 'px';
+        bar.style.background = pct >= 0 ? 'rgba(48,209,88,0.6)' : 'rgba(255,59,48,0.6)';
+        sparkWrap.appendChild(bar);
+      });
+      card.appendChild(sparkWrap);
+    }
+
+    frag.appendChild(card);
+  });
+  grid.appendChild(frag);
+}
+
+function renderDigest(digest, delta) {
+  const container = document.getElementById('digest-content');
+  if (!container) return;
+
+  // Delta summary first
+  const digestPanel = document.getElementById('digest-panel');
+  const existingDelta = digestPanel.querySelector('.delta-summary');
+  if (existingDelta) existingDelta.remove();
+
+  if (delta && !delta.firstRun) {
+    const deltaSummary = el('div', 'delta-summary');
+    const dir = el('div', 'delta-direction ' + (delta.summary?.direction || 'quiet'), delta.summary?.direction?.toUpperCase() || 'QUIET');
+    const changes = el('div', 'delta-changes');
+    changes.innerHTML = '';
+    const span1 = document.createElement('span');
+    span1.textContent = delta.summary?.totalChanges || 0;
+    const span2 = document.createElement('span');
+    span2.style.color = 'var(--accent-red)';
+    span2.textContent = delta.summary?.criticalChanges || 0;
+    changes.textContent = ' changes · ';
+    changes.prepend(span1);
+    changes.appendChild(span2);
+    changes.appendChild(document.createTextNode(' critical'));
+    deltaSummary.appendChild(dir);
+    deltaSummary.appendChild(changes);
+    digestPanel.insertBefore(deltaSummary, container);
+  }
+
+  if (digest?.text) {
+    container.className = 'digest-text';
+    container.textContent = digest.text;
+  } else {
+    container.className = 'digest-placeholder';
+    container.textContent = 'No LLM digest available.\nSet LLM_PROVIDER + LLM_API_KEY in .env to enable.';
+  }
+}
+
+function renderGlobeStats(satellites) {
+  const mil = document.getElementById('globe-mil-count');
+  const gps = document.getElementById('globe-gps-count');
+  const sl = document.getElementById('globe-sl-count');
+  const sda = document.getElementById('globe-sda-count');
+  if (mil) mil.textContent = satellites?.militaryCount || '--';
+  if (gps) gps.textContent = satellites?.gpsCount || '--';
+  if (sl)  sl.textContent  = satellites?.starlinkCount || '--';
+  if (sda) sda.textContent = satellites?.sdaEstimate || '--';
+}
+
+// ── Full Render ───────────────────────────────────────────────────────────────
+
+function render(data) {
+  _data = data;
+  renderTopbar(data);
+  renderFeed(data.news || []);
+  renderPatents(data.patents);
+  renderSpaceWeather(data.spaceWeather);
+  renderLaunches(data.launches);
+  renderContracts(data.contracts);
+  renderStocks(data.stocks || []);
+  renderDigest(data.digest, data.delta);
+  renderGlobeStats(data.satellites);
+  updateGlobe(data.satellites);
+  scheduleTMinusRefresh(data.launches);
+}
+
+// ── SSE Connection ────────────────────────────────────────────────────────────
+
+function connect() {
+  const loadingOverlay = document.getElementById('loading-overlay');
+  const app = document.getElementById('app');
+  const statusEl = document.getElementById('loading-status');
+
+  const es = new EventSource('/events');
+
+  es.onopen = () => {
+    console.log('[ORBIT] SSE connected');
+    if (statusEl) statusEl.textContent = 'Connected — awaiting first sweep...';
+  };
+
+  es.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.type === 'update' && msg.data) {
+        console.log('[ORBIT] Data received — sources:', msg.data.meta?.sourcesOk + '/' + msg.data.meta?.sourcesQueried);
+        render(msg.data);
+        // Show app, hide loading
+        if (loadingOverlay && !loadingOverlay.classList.contains('hidden')) {
+          loadingOverlay.classList.add('hidden');
+          app.style.display = 'grid';
+        }
+      }
+    } catch (err) {
+      console.warn('[ORBIT] Parse error:', err.message);
+    }
+  };
+
+  es.onerror = () => {
+    console.warn('[ORBIT] SSE error — reconnecting in 5s');
+    if (statusEl) statusEl.textContent = 'Connection lost. Reconnecting...';
+    es.close();
+    setTimeout(connect, 5000);
+  };
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+// Fetch current data immediately (handles page refreshes mid-sweep)
+fetch('/api/data')
+  .then(r => r.ok ? r.json() : null)
+  .then(data => {
+    if (data && !data.error) {
+      render(data);
+      document.getElementById('loading-overlay').classList.add('hidden');
+      document.getElementById('app').style.display = 'grid';
+    }
+  })
+  .catch(() => {});
+
+initGlobe();
+connect();
+</script>
+</body>
+</html>

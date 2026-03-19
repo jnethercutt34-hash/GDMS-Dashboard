@@ -1,0 +1,17 @@
+{
+  "name": "orbit",
+  "version": "1.0.0",
+  "description": "Space & AI Defense Intelligence Dashboard — local intelligence for space defense market tracking.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --trace-warnings server.mjs",
+    "sweep": "node apis/briefing.mjs",
+    "inject": "node dashboard/inject.mjs",
+    "diag": "node diag.mjs",
+    "fresh-start": "node -e \"import('./apis/utils/env.mjs')\" && npm start"
+  },
+  "engines": { "node": ">=22", "npm": ">=10" },
+  "dependencies": { "express": "^5.1.0" },
+  "optionalDependencies": { "discord.js": "^14.25.1" }
+}
