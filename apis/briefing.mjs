@@ -38,10 +38,18 @@ const SOURCES = [
   { key: 'radiation',    fn: fetchRadiation },
 ];
 
+const SOURCE_TIMEOUT_MS = 25000;
+
+function timeout(ms, key) {
+  return new Promise((_, reject) =>
+    setTimeout(() => reject(new Error(`source timeout after ${ms}ms`)), ms)
+  );
+}
+
 export async function runSource(source) {
   const start = Date.now();
   try {
-    const data = await source.fn();
+    const data = await Promise.race([source.fn(), timeout(SOURCE_TIMEOUT_MS, source.key)]);
     return { key: source.key, data, ok: !data?.error, ms: Date.now() - start };
   } catch (err) {
     return { key: source.key, data: { error: err.message }, ok: false, ms: Date.now() - start };

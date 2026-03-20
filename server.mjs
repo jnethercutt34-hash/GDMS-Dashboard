@@ -100,9 +100,9 @@ async function runSweep() {
     broadcast(synthesized);
 
     // Alerts
-    await telegram.evaluateAndAlert(delta, synthesized, memory);
+    await telegram.evaluateAndAlert(delta, synthesized, memory).catch(e => console.warn('[SED] Telegram alert error:', e.message));
 
-    console.log(`[ORBIT] Broadcast complete — ${_sseClients.size} client(s) connected`);
+    console.log(`[SED] Broadcast complete — ${_sseClients.size} client(s) connected`);
   } catch (err) {
     console.error('[ORBIT] Sweep error:', err.message);
   } finally {

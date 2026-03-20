@@ -149,14 +149,13 @@ function groupBy(arr, key) {
 }
 
 function buildAgencyTotals(awards) {
-  const agencies = { NASA: { count: 0, totalValue: 0 }, USSF: { count: 0, totalValue: 0 }, DARPA: { count: 0, totalValue: 0 }, NRO: { count: 0, totalValue: 0 }, OTHER: { count: 0, totalValue: 0 } };
+  const agencies = { NASA: { count: 0, totalValue: 0 }, USSF: { count: 0, totalValue: 0 }, DARPA: { count: 0, totalValue: 0 }, OTHER: { count: 0, totalValue: 0 } };
   for (const a of awards) {
-    // DoD scraper sets `branch`; SAM/USASpending set `agency` — check both
-    const ag = `${a.agency || ''} ${a.branch || ''}`;
+    // DoD scraper sets `branch`; SAM/USASpending set `agency`/`subAgency` — check all
+    const ag = `${a.agency || ''} ${a.subAgency || ''} ${a.branch || ''}`;
     const key = /NASA|National Aeronautics/i.test(ag) ? 'NASA'
       : /Space Force|USSF|SSC|SDA|Air Force/i.test(ag) ? 'USSF'
-      : /DARPA/i.test(ag) ? 'DARPA'
-      : /NRO|National Reconnaissance/i.test(ag) ? 'NRO'
+      : /DARPA|Defense Advanced Research/i.test(ag) ? 'DARPA'
       : 'OTHER';
     agencies[key].count++;
     agencies[key].totalValue += a.amount || 0;

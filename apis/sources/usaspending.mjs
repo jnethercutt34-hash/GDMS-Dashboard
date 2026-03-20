@@ -21,7 +21,7 @@ export async function fetchUsaSpending() {
           time_period: [{ start_date: daysAgo(30), end_date: daysAgo(0) }],
           award_type_codes: ['A', 'B', 'C', 'D'],
         },
-        fields: ['Award ID', 'Recipient Name', 'Award Amount', 'Description', 'Awarding Agency', 'Start Date'],
+        fields: ['Award ID', 'Recipient Name', 'Award Amount', 'Description', 'Awarding Agency', 'Awarding Sub Agency', 'Start Date'],
         limit: 25,
         sort: 'Award Amount',
         order: 'desc',
@@ -31,15 +31,20 @@ export async function fetchUsaSpending() {
     clearTimeout(timer);
     if (!res.ok) return { error: `HTTP ${res.status}`, awards: [] };
     const data = await res.json();
-    const awards = (data?.results || []).map(a => ({
-      id: a['Award ID'] || '',
-      vendor: a['Recipient Name'] || '',
-      amount: parseFloat(a['Award Amount'] || 0),
-      agency: a['Awarding Agency'] || '',
-      description: (a['Description'] || '').slice(0, 300),
-      date: a['Start Date'] || '',
-      source: 'usaspending',
-    }));
+    const awards = (data?.results || []).map(a => {
+      const id = a['Award ID'] || '';
+      return {
+        id,
+        vendor: a['Recipient Name'] || '',
+        amount: parseFloat(a['Award Amount'] || 0),
+        agency: a['Awarding Agency'] || '',
+        subAgency: a['Awarding Sub Agency'] || '',
+        description: (a['Description'] || '').slice(0, 300),
+        date: a['Start Date'] || '',
+        url: id ? `https://www.usaspending.gov/award/${id}` : null,
+        source: 'usaspending',
+      };
+    });
     return { awards, source: 'usaspending.gov' };
   } catch (err) {
     return { error: err.message, awards: [] };

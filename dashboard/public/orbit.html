@@ -306,17 +306,23 @@
     #patent-domains {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      padding: 10px 14px;
+      grid-template-rows: repeat(2, 1fr);
+      gap: 6px;
+      padding: 8px 14px;
       flex: 1;
       overflow: hidden;
+      align-content: stretch;
     }
     .patent-domain-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 8px 10px;
+      padding: 6px 8px;
       transition: all 0.2s;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .patent-domain-card:hover { border-color: var(--border-bright); background: var(--bg-card-hover); }
     .patent-domain-name {
@@ -330,7 +336,7 @@
     }
     .patent-domain-count {
       font-family: var(--font-mono);
-      font-size: 1.4rem;
+      font-size: 1.1rem;
       font-weight: 600;
       color: var(--accent-blue);
       line-height: 1;
@@ -458,6 +464,52 @@
     .weather-value.active   { color: var(--accent-orange); }
     .weather-value.storm    { color: var(--accent-red); animation: pulse 1s ease infinite; }
     .weather-kp-bar { display: flex; gap: 2px; align-items: center; }
+
+    /* ── Weather Tooltips ───────────────────────────────────────────── */
+    .weather-tip {
+      position: relative;
+      cursor: help;
+    }
+    .weather-tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1A1300;
+      border: 1px solid var(--border-bright);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 0.68rem;
+      font-weight: 400;
+      line-height: 1.5;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: pre-line;
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      width: 220px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 200;
+    }
+    .weather-tip::before {
+      content: '';
+      position: absolute;
+      bottom: calc(100% + 4px);
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: var(--border-bright);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      z-index: 200;
+    }
+    .weather-tip:hover::after,
+    .weather-tip:hover::before { opacity: 1; }
     .kp-segment {
       width: 14px; height: 10px; border-radius: 2px;
       background: var(--border);
@@ -903,7 +955,7 @@
     <div id="patents-panel">
       <div class="panel-header">
         <div class="panel-title">Patent &amp; R&amp;D Activity</div>
-        <div class="panel-badge" id="patent-count">0 filings</div>
+        <div class="panel-badge" id="patent-count">0 R&D papers</div>
       </div>
       <div id="patent-domains">
         <!-- populated by JS -->
@@ -916,29 +968,31 @@
   <!-- Space Weather Bar -->
   <div id="weather-bar">
     <div class="weather-label">Space Weather</div>
-    <div class="weather-kp-bar" id="kp-bar">
-      <!-- 9 segments -->
+    <div class="weather-tip" data-tip="Kp Index scale (0–9) visualized across 9 segments. Green = quiet, orange = active, red = storm. Each lit segment represents one Kp unit.">
+      <div class="weather-kp-bar" id="kp-bar">
+        <!-- 9 segments -->
+      </div>
     </div>
-    <div>
+    <div class="weather-tip" data-tip="Kp Index — Planetary geomagnetic disturbance scale (0–9).&#10;0–3: Quiet — normal operations&#10;4: Unsettled — minor GPS degradation&#10;5: Active — G1 storm, HF radio issues&#10;6–7: Moderate/Strong storm — satellite drag increases, GPS errors&#10;8–9: Severe/Extreme — widespread outages possible">
       <div class="weather-label">Kp Index</div>
       <div class="weather-value quiet" id="kp-value">--</div>
     </div>
     <div class="weather-sep"></div>
-    <div>
+    <div class="weather-tip" data-tip="Geomagnetic storm status derived from Kp Index.&#10;QUIET: No significant activity&#10;UNSETTLED: Watch for GPS drift&#10;ACTIVE / STORM: Ops impact likely — satellite comms, radar, and GPS accuracy may degrade">
       <div class="weather-label">Status</div>
       <div class="weather-value quiet" id="kp-label">--</div>
     </div>
     <div class="weather-sep"></div>
-    <div>
+    <div class="weather-tip" data-tip="Solar Wind Speed — charged particles streaming from the sun (km/s).&#10;Normal: 300–500 km/s&#10;Elevated: 500–700 km/s — increased geomagnetic activity likely&#10;High: 700+ km/s — storm conditions probable&#10;Fast solar wind compresses Earth's magnetosphere, degrading satellite operations.">
       <div class="weather-label">Solar Wind</div>
       <div class="weather-value" id="solar-wind" style="color:var(--text-secondary);">-- km/s</div>
     </div>
     <div class="weather-sep"></div>
-    <div>
+    <div class="weather-tip" data-tip="Active Solar Flares — sudden bursts of radiation from the sun.&#10;B/C class: Minor, no operational impact&#10;M class: Moderate — HF radio blackouts on sunlit side&#10;X class: Major — wide-area comms blackouts, satellite charging, GPS errors&#10;Source: NOAA SWPC alerts feed">
       <div class="weather-label">Active Flares</div>
       <div class="weather-value" id="flare-count" style="color:var(--text-secondary);">--</div>
     </div>
-    <div class="weather-alerts-count" id="weather-alerts-count">No active alerts</div>
+    <div class="weather-tip" data-tip="Active NOAA Space Weather Prediction Center alerts and watches. Includes geomagnetic storm watches, solar radiation storm warnings, and radio blackout alerts." id="weather-alerts-count">No active alerts</div>
   </div>
 
   <!-- Bottom row -->
@@ -1260,6 +1314,10 @@ function renderTopbar(data) {
     const ok = data.meta?.sourcesOk ?? 0;
     const total = data.meta?.sourcesQueried ?? 14;
     health.innerHTML = 'Sources: <span>' + ok + '</span>/' + total;
+    const failed = (data.health || []).filter(s => s.err).map(s => s.n);
+    health.title = failed.length
+      ? 'Failed: ' + failed.join(', ')
+      : 'All sources OK';
   }
   if (dotsEl && data.health) {
     dotsEl.textContent = '';
@@ -1330,7 +1388,7 @@ function renderPatents(patents) {
 
   const byDomain = patents?.byDomain || {};
   const total = patents?.recentFilings?.length || 0;
-  if (countEl) countEl.textContent = total + ' filings (90d)';
+  if (countEl) countEl.textContent = total + ' R&D papers (90d)';
 
   const DOMAIN_LABELS = {
     ai_defense:    'AI Defense',
@@ -1349,7 +1407,7 @@ function renderPatents(patents) {
     const card = el('div', 'patent-domain-card');
     const name = el('div', 'patent-domain-name', label);
     const countEl2 = el('div', 'patent-domain-count', count);
-    const sublabel = el('div', 'patent-domain-label', count === 1 ? 'paper filed' : 'papers filed');
+    const sublabel = el('div', 'patent-domain-label', count === 1 ? 'R&D paper' : 'R&D papers');
     card.appendChild(name);
     card.appendChild(countEl2);
     card.appendChild(sublabel);
@@ -1664,40 +1722,44 @@ function render(data) {
 
 // ── SSE Connection ────────────────────────────────────────────────────────────
 
-function connect() {
+function connect(attempt = 0) {
   const loadingOverlay = document.getElementById('loading-overlay');
   const app = document.getElementById('app');
   const statusEl = document.getElementById('loading-status');
+  const topbarLogo = document.querySelector('.topbar-logo');
 
   const es = new EventSource('/events');
 
   es.onopen = () => {
-    console.log('[ORBIT] SSE connected');
+    console.log('[SED] SSE connected');
     if (statusEl) statusEl.textContent = 'Connected — awaiting first sweep...';
+    if (topbarLogo) topbarLogo.style.opacity = '';
   };
 
   es.onmessage = (e) => {
     try {
       const msg = JSON.parse(e.data);
       if (msg.type === 'update' && msg.data) {
-        console.log('[ORBIT] Data received — sources:', msg.data.meta?.sourcesOk + '/' + msg.data.meta?.sourcesQueried);
+        console.log('[SED] Data received — sources:', msg.data.meta?.sourcesOk + '/' + msg.data.meta?.sourcesQueried);
         render(msg.data);
-        // Show app, hide loading
         if (loadingOverlay && !loadingOverlay.classList.contains('hidden')) {
           loadingOverlay.classList.add('hidden');
           app.style.display = 'grid';
         }
       }
     } catch (err) {
-      console.warn('[ORBIT] Parse error:', err.message);
+      console.warn('[SED] Parse error:', err.message);
     }
   };
 
   es.onerror = () => {
-    console.warn('[ORBIT] SSE error — reconnecting in 5s');
-    if (statusEl) statusEl.textContent = 'Connection lost. Reconnecting...';
     es.close();
-    setTimeout(connect, 5000);
+    // Exponential backoff: 1s, 2s, 4s, 8s, 16s, cap at 30s
+    const delay = Math.min(1000 * Math.pow(2, attempt), 30000);
+    console.warn(`[SED] SSE error — reconnecting in ${delay / 1000}s (attempt ${attempt + 1})`);
+    if (statusEl) statusEl.textContent = `Connection lost. Reconnecting in ${Math.round(delay / 1000)}s...`;
+    if (topbarLogo) topbarLogo.style.opacity = '0.4';
+    setTimeout(() => connect(attempt + 1), delay);
   };
 }
 

@@ -5,7 +5,7 @@ import { loadEnv } from '../utils/env.mjs';
 
 const BASE = 'https://api.sam.gov/opportunities/v2/search';
 const SPACE_KEYWORDS = 'satellite,space,SDA,orbital,launch+vehicle,spacecraft,USSF';
-const SPACE_DEPTS = 'NASA,Air+Force,Space+Development+Agency,DARPA,NRO';
+const SPACE_DEPTS = 'NASA,Air+Force,Space+Development+Agency,DARPA';
 const SPACE_NAICS = '336414,517410,541715';
 
 export async function fetchSamGov() {

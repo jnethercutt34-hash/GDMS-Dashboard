@@ -7,7 +7,7 @@ export async function fetchSpaceWeather() {
   const [alerts, kp, wind] = await Promise.allSettled([
     safeFetch(`${SWPC}/products/alerts.json`),
     safeFetch(`${SWPC}/json/planetary_k_index_1m.json`),
-    safeFetch(`${SWPC}/json/solar-wind/mag-5-minute.json`),
+    safeFetch(`${SWPC}/products/solar-wind/plasma-5-minute.json`),
   ]);
 
   // Kp index — latest value
@@ -21,7 +21,7 @@ export async function fetchSpaceWeather() {
   const windData = wind.status === 'fulfilled' && Array.isArray(wind.value)
     ? wind.value : [];
   const latestWind = windData.length
-    ? parseFloat(windData[windData.length - 1]?.[6] || 0) // Bt field
+    ? parseFloat(windData[windData.length - 1]?.[2] || 0) // index 2 = speed km/s in plasma-5-minute
     : 0;
 
   // Active alerts
