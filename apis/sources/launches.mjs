@@ -50,5 +50,7 @@ function normalizeLaunch(l) {
     description: (l.mission?.description || '').slice(0, 200),
     isGovernment: /NASA|USSF|NRO|DARPA|SDA|DoD/i.test(l.mission?.name || '') ||
                   /NASA|USSF|NRO|DARPA|SDA|DoD/i.test(l.mission?.type || ''),
+    infoUrl: l.infoURLs?.[0]?.url || null,
+    webcastUrl: l.vidURLs?.[0]?.url || null,
   };
 }

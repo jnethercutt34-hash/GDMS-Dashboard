@@ -53,7 +53,18 @@ function contractsFromRaw(raw) {
     awards.push(a);
   }
 
-  awards.sort((a, b) => (b.amount || 0) - (a.amount || 0));
+  // Tag GDMS awards before sorting
+  const GDMS_RE = /general dynamics|gdms/i;
+  for (const a of awards) {
+    if (GDMS_RE.test(a.vendor || '') || GDMS_RE.test(a.description || '')) a.gdms = true;
+  }
+
+  // Sort: GDMS first, then by amount descending
+  awards.sort((a, b) => {
+    if (a.gdms && !b.gdms) return -1;
+    if (!a.gdms && b.gdms) return 1;
+    return (b.amount || 0) - (a.amount || 0);
+  });
 
   const totalValue = awards.reduce((s, a) => s + (a.amount || 0), 0);
   const byAgency = buildAgencyTotals(awards);
@@ -140,8 +151,13 @@ function groupBy(arr, key) {
 function buildAgencyTotals(awards) {
   const agencies = { NASA: { count: 0, totalValue: 0 }, USSF: { count: 0, totalValue: 0 }, DARPA: { count: 0, totalValue: 0 }, NRO: { count: 0, totalValue: 0 }, OTHER: { count: 0, totalValue: 0 } };
   for (const a of awards) {
-    const ag = a.agency || '';
-    const key = /NASA/i.test(ag) ? 'NASA' : /Space Force|USSF/i.test(ag) ? 'USSF' : /DARPA/i.test(ag) ? 'DARPA' : /NRO/i.test(ag) ? 'NRO' : 'OTHER';
+    // DoD scraper sets `branch`; SAM/USASpending set `agency` — check both
+    const ag = `${a.agency || ''} ${a.branch || ''}`;
+    const key = /NASA|National Aeronautics/i.test(ag) ? 'NASA'
+      : /Space Force|USSF|SSC|SDA|Air Force/i.test(ag) ? 'USSF'
+      : /DARPA/i.test(ag) ? 'DARPA'
+      : /NRO|National Reconnaissance/i.test(ag) ? 'NRO'
+      : 'OTHER';
     agencies[key].count++;
     agencies[key].totalValue += a.amount || 0;
   }
